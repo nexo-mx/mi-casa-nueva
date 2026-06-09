@@ -296,19 +296,31 @@
       <span class="modal-title">Agregar producto</span>
       <button class="modal-close" onclick="closeModal('modal-add-product')">✕</button>
     </div>
+    <!-- Preview de imagen -->
     <div class="form-group">
-      <label class="form-label">Link de Amazon</label>
-      <input class="form-input" id="input-link" type="url" placeholder="https://www.amazon.com.mx/dp/...">
-      <div class="form-hint">Pega el link completo del producto</div>
+      <label class="form-label">Foto del producto</label>
+      <div id="img-preview-wrap" style="width:100%;height:130px;background:var(--surface2);border:1.5px dashed var(--border-md);border-radius:var(--radius);display:flex;align-items:center;justify-content:center;cursor:pointer;overflow:hidden;position:relative;" onclick="document.getElementById('input-photo').click()">
+        <img id="img-preview" style="display:none;width:100%;height:100%;object-fit:cover;">
+        <div id="img-placeholder" style="display:flex;flex-direction:column;align-items:center;gap:5px;color:var(--text3);font-size:12px;">
+          <span style="font-size:26px;">🖼️</span>
+          <span>Toca para subir una foto</span>
+        </div>
+        <button id="img-remove-btn" onclick="removeProductPhoto(event)" style="display:none;position:absolute;top:6px;right:6px;background:rgba(0,0,0,0.55);color:white;border:none;border-radius:50%;width:22px;height:22px;font-size:12px;cursor:pointer;line-height:1;">✕</button>
+      </div>
+      <input type="file" id="input-photo" accept="image/*" style="display:none" onchange="previewProductPhoto(event)">
     </div>
     <div class="form-group">
       <label class="form-label">Nombre del producto</label>
       <input class="form-input" id="input-name" type="text" placeholder="Ej. Lámpara de piso nórdica">
     </div>
     <div class="form-group">
+      <label class="form-label">Link (opcional)</label>
+      <input class="form-input" id="input-link" type="url" placeholder="https://www.amazon.com.mx/dp/...">
+      <div class="form-hint">Pega el link si lo tienes — se auto-detecta el número de artículo</div>
+    </div>
+    <div class="form-group">
       <label class="form-label">Número de artículo (ASIN)</label>
       <input class="form-input" id="input-asin" type="text" placeholder="Ej. B09XK82TLP" maxlength="20">
-      <div class="form-hint">Los 10 caracteres después de /dp/ en el link</div>
     </div>
     <div class="form-group">
       <label class="form-label">Notas (opcional)</label>
@@ -518,7 +530,12 @@ function renderProducts() {
   }
   grid.innerHTML = products.map(p => `
     <div class="product-card">
-      <div class="card-thumb">${p.thumb ? `<img src="${p.thumb}" alt="${p.name}">` : getProductEmoji(p.name)}</div>
+      <div class="card-thumb">
+        ${p.thumb
+          ? `<img src="${p.thumb}" alt="${p.name}" loading="lazy">`
+          : `<span style="font-size:36px;">${getProductEmoji(p.name)}</span>`
+        }
+      </div>
       <div class="card-body">
         <div class="card-name">${p.name}</div>
         ${p.asin ? `<div class="card-asin">${p.asin}</div>` : ''}
@@ -552,16 +569,47 @@ function getProductEmoji(name) {
 }
 
 // ── Add Product Modal ──
+let pendingProductPhoto = null;
+
 function openAddProductModal() {
   if (!activeCollectionId) { showToast('Selecciona una habitación primero'); return; }
   ['input-link','input-name','input-asin','input-note'].forEach(id => document.getElementById(id).value = '');
+  // Reset foto
+  pendingProductPhoto = null;
+  document.getElementById('img-preview').style.display = 'none';
+  document.getElementById('img-preview').src = '';
+  document.getElementById('img-placeholder').style.display = 'flex';
+  document.getElementById('img-remove-btn').style.display = 'none';
+  document.getElementById('input-photo').value = '';
   openModal('modal-add-product');
-  document.getElementById('input-link').focus();
+  document.getElementById('input-name').focus();
   // Auto-extract ASIN from link
   document.getElementById('input-link').addEventListener('input', function() {
     const asinMatch = this.value.match(/\/dp\/([A-Z0-9]{10})/);
     if (asinMatch) document.getElementById('input-asin').value = asinMatch[1];
   }, { once: false });
+}
+
+function previewProductPhoto(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  compressAndEncodeImage(file, 600, 0.80).then(base64 => {
+    pendingProductPhoto = base64;
+    document.getElementById('img-preview').src = base64;
+    document.getElementById('img-preview').style.display = 'block';
+    document.getElementById('img-placeholder').style.display = 'none';
+    document.getElementById('img-remove-btn').style.display = 'flex';
+  }).catch(() => showToast('Error al cargar la imagen'));
+}
+
+function removeProductPhoto(event) {
+  event.stopPropagation();
+  pendingProductPhoto = null;
+  document.getElementById('img-preview').style.display = 'none';
+  document.getElementById('img-preview').src = '';
+  document.getElementById('img-placeholder').style.display = 'flex';
+  document.getElementById('img-remove-btn').style.display = 'none';
+  document.getElementById('input-photo').value = '';
 }
 
 async function saveProduct() {
@@ -577,10 +625,12 @@ async function saveProduct() {
     name,
     asin: asin || '',
     note: note || '',
+    thumb: pendingProductPhoto || '',
     createdAt: firebase.firestore.FieldValue.serverTimestamp()
   };
 
   await productsRef(activeCollectionId).add(data);
+  pendingProductPhoto = null;
   closeModal('modal-add-product');
   showToast('Producto guardado ✓');
   await loadProducts(activeCollectionId);
