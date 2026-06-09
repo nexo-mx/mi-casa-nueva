@@ -1,0 +1,894 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi Casa Nueva</title>
+
+<!-- Firebase -->
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.7.1/firebase-firestore-compat.js"></script>
+<!-- Storage no requerido — planos se guardan como base64 en Firestore -->
+
+<style>
+  /* ── Reset & Base ── */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --green: #1D9E75;
+    --green-dark: #0F6E56;
+    --green-light: #E1F5EE;
+    --green-text: #085041;
+    --bg: #F5F2EC;
+    --surface: #FFFFFF;
+    --surface2: #F0EDE6;
+    --border: rgba(0,0,0,0.09);
+    --border-md: rgba(0,0,0,0.15);
+    --text: #1A1A18;
+    --text2: #6B6860;
+    --text3: #A09D96;
+    --radius: 10px;
+    --radius-lg: 14px;
+    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.05);
+  }
+  body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.5; }
+
+  /* ── Login Screen ── */
+  #login-screen { display: flex; flex-direction: column; align-items: center; justify-content: center; min-height: 100vh; gap: 28px; padding: 24px; }
+  .login-logo { width: 56px; height: 56px; background: var(--green); border-radius: 16px; display: flex; align-items: center; justify-content: center; }
+  .login-logo svg { width: 28px; height: 28px; fill: white; }
+  .login-title { font-size: 22px; font-weight: 600; letter-spacing: -0.3px; }
+  .login-sub { font-size: 14px; color: var(--text2); text-align: center; max-width: 280px; }
+  .btn-google { display: flex; align-items: center; gap: 10px; padding: 11px 22px; background: var(--surface); border: 1px solid var(--border-md); border-radius: var(--radius); font-size: 14px; font-weight: 500; cursor: pointer; color: var(--text); box-shadow: var(--shadow); transition: box-shadow 0.15s; }
+  .btn-google:hover { box-shadow: 0 2px 8px rgba(0,0,0,0.12); }
+  .btn-google svg { width: 18px; height: 18px; }
+
+  /* ── App Shell ── */
+  #app { display: none; flex-direction: column; min-height: 100vh; }
+  header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 20px; height: 52px; display: flex; align-items: center; justify-content: space-between; position: sticky; top: 0; z-index: 100; }
+  .header-left { display: flex; align-items: center; gap: 10px; }
+  .header-logo { width: 28px; height: 28px; background: var(--green); border-radius: 8px; display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .header-logo svg { width: 14px; height: 14px; fill: white; }
+  .header-title { font-size: 15px; font-weight: 600; letter-spacing: -0.2px; }
+  .header-right { display: flex; align-items: center; gap: 8px; }
+  .avatar { width: 30px; height: 30px; border-radius: 50%; background: var(--green-light); border: 1.5px solid var(--border-md); object-fit: cover; }
+  .avatar-fallback { width: 30px; height: 30px; border-radius: 50%; background: var(--green-light); display: flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 600; color: var(--green-text); }
+  .btn-signout { font-size: 12px; color: var(--text3); background: none; border: none; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
+  .btn-signout:hover { color: var(--text); background: var(--surface2); }
+
+  /* ── Tabs ── */
+  .tabs { background: var(--surface); border-bottom: 1px solid var(--border); display: flex; padding: 0 20px; }
+  .tab { padding: 12px 16px; font-size: 13px; font-weight: 500; color: var(--text2); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.15s; white-space: nowrap; }
+  .tab.active { color: var(--green); border-bottom-color: var(--green); }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  /* ── Main Content ── */
+  main { flex: 1; padding: 20px; max-width: 900px; margin: 0 auto; width: 100%; }
+
+  /* ── Collections Sidebar + Grid ── */
+  .collections-layout { display: flex; gap: 20px; }
+  .sidebar { width: 200px; flex-shrink: 0; }
+  .sidebar-section { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  .sidebar-header { padding: 12px 14px; font-size: 11px; font-weight: 600; color: var(--text3); letter-spacing: 0.06em; text-transform: uppercase; border-bottom: 1px solid var(--border); }
+  .coll-item { display: flex; align-items: center; gap: 9px; padding: 10px 14px; cursor: pointer; font-size: 13px; color: var(--text2); border-left: 2.5px solid transparent; transition: all 0.12s; }
+  .coll-item:hover { background: var(--surface2); color: var(--text); }
+  .coll-item.active { background: var(--green-light); color: var(--green-dark); border-left-color: var(--green); font-weight: 500; }
+  .coll-icon { font-size: 16px; width: 20px; text-align: center; }
+  .coll-count { margin-left: auto; font-size: 11px; color: var(--text3); background: var(--surface2); padding: 1px 7px; border-radius: 99px; }
+  .coll-item.active .coll-count { background: white; color: var(--green-text); }
+  .coll-add { display: flex; align-items: center; gap: 9px; padding: 10px 14px; cursor: pointer; font-size: 13px; color: var(--green); border-top: 1px solid var(--border); }
+  .coll-add:hover { background: var(--green-light); }
+
+  /* ── Products Grid ── */
+  .products-area { flex: 1; min-width: 0; }
+  .area-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .area-title { font-size: 16px; font-weight: 600; letter-spacing: -0.2px; display: flex; align-items: center; gap: 7px; }
+  .area-count { font-size: 12px; color: var(--text3); font-weight: 400; }
+  .btn-primary { display: inline-flex; align-items: center; gap: 6px; padding: 8px 14px; background: var(--green); color: white; border: none; border-radius: var(--radius); font-size: 13px; font-weight: 500; cursor: pointer; transition: background 0.15s; }
+  .btn-primary:hover { background: var(--green-dark); }
+  .products-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+  .product-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; transition: box-shadow 0.15s; cursor: default; }
+  .product-card:hover { box-shadow: var(--shadow); }
+  .card-thumb { width: 100%; height: 110px; background: var(--surface2); display: flex; align-items: center; justify-content: center; font-size: 36px; color: var(--text3); position: relative; overflow: hidden; }
+  .card-thumb img { width: 100%; height: 100%; object-fit: cover; }
+  .card-body { padding: 10px 12px 8px; }
+  .card-name { font-size: 12px; font-weight: 500; color: var(--text); line-height: 1.35; margin-bottom: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card-asin { font-size: 10px; color: var(--text3); font-family: 'SF Mono', monospace; }
+  .card-note { font-size: 11px; color: var(--text2); margin-top: 5px; font-style: italic; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+  .card-footer { display: flex; align-items: center; justify-content: space-between; padding: 7px 12px; border-top: 1px solid var(--border); }
+  .card-link { font-size: 11px; color: var(--green); text-decoration: none; display: flex; align-items: center; gap: 4px; }
+  .card-link:hover { text-decoration: underline; }
+  .card-delete { background: none; border: none; cursor: pointer; color: var(--text3); font-size: 14px; padding: 2px; line-height: 1; border-radius: 4px; }
+  .card-delete:hover { color: #c0392b; background: #fdecea; }
+  .add-card { background: var(--surface2); border: 1.5px dashed var(--border-md); border-radius: var(--radius-lg); min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; cursor: pointer; color: var(--text3); font-size: 12px; transition: all 0.15s; }
+  .add-card:hover { border-color: var(--green); color: var(--green); background: var(--green-light); }
+  .add-card-icon { font-size: 24px; }
+  .empty-state { text-align: center; padding: 48px 20px; color: var(--text3); }
+  .empty-state p { font-size: 13px; margin-top: 8px; }
+
+  /* ── Plano View ── */
+  .plano-view { display: none; }
+  .plano-layout { display: flex; gap: 20px; }
+  .plano-sidebar { width: 200px; flex-shrink: 0; }
+  .plano-main { flex: 1; min-width: 0; }
+  .plano-container { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); overflow: hidden; }
+  .plano-toolbar { padding: 12px 16px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+  .plano-toolbar-left { display: flex; align-items: center; gap: 8px; }
+  .plano-name { font-size: 14px; font-weight: 500; }
+  .btn-outline { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border-md); border-radius: var(--radius); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
+  .btn-outline:hover { background: var(--surface2); }
+  .btn-outline.active { background: var(--green-light); color: var(--green-dark); border-color: var(--green); }
+  .plano-canvas-wrap { position: relative; width: 100%; background: #E8E4DC; min-height: 380px; }
+  #plano-canvas-img { display: block; width: 100%; max-height: 500px; object-fit: contain; user-select: none; }
+  .plano-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 380px; color: var(--text3); }
+  .plano-empty-icon { font-size: 40px; }
+  .plano-empty p { font-size: 13px; }
+  .plano-pins-layer { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+  .plano-pins-layer.adding { cursor: crosshair; pointer-events: all; }
+  .pin-wrapper { position: absolute; transform: translate(-50%, -50%); pointer-events: all; }
+  .pin-btn { width: 24px; height: 24px; border-radius: 50%; background: var(--green); border: 2.5px solid white; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; color: white; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.22); transition: transform 0.12s; position: relative; }
+  .pin-btn:hover { transform: scale(1.25); background: var(--green-dark); }
+  .pin-tooltip-box { display: none; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: var(--surface); border: 1px solid var(--border-md); border-radius: var(--radius); padding: 9px 12px; white-space: nowrap; z-index: 50; min-width: 190px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); pointer-events: none; }
+  .pin-btn:hover + .pin-tooltip-box, .pin-tooltip-box:hover { display: block; }
+  .pin-tooltip-box { pointer-events: all; }
+  .pin-btn:hover ~ .pin-tooltip-box { display: block; }
+  .pin-wrapper:hover .pin-tooltip-box { display: block; }
+  .tt-num { font-size: 10px; color: var(--text3); margin-bottom: 3px; font-family: 'SF Mono', monospace; }
+  .tt-name { font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 6px; line-height: 1.3; white-space: normal; max-width: 180px; }
+  .tt-link { font-size: 11px; color: var(--green); text-decoration: none; display: flex; align-items: center; gap: 4px; }
+  .tt-link:hover { text-decoration: underline; }
+  .tt-arrow { position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%) rotate(45deg); width: 8px; height: 8px; background: var(--surface); border-right: 1px solid var(--border-md); border-bottom: 1px solid var(--border-md); }
+  .pin-delete-btn { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; border-radius: 50%; background: #e74c3c; border: 1.5px solid white; cursor: pointer; display: none; align-items: center; justify-content: center; font-size: 9px; color: white; line-height: 1; }
+  .pin-wrapper:hover .pin-delete-btn { display: flex; }
+  .plano-legend { padding: 10px 16px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text3); }
+  .legend-green { color: var(--green); font-weight: 500; }
+
+  /* ── Pin Select Modal ── */
+  .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 200; align-items: center; justify-content: center; }
+  .modal-overlay.open { display: flex; }
+  .modal { background: var(--surface); border-radius: var(--radius-lg); padding: 20px; width: 340px; max-height: 480px; display: flex; flex-direction: column; box-shadow: 0 8px 32px rgba(0,0,0,0.18); }
+  .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
+  .modal-title { font-size: 15px; font-weight: 600; }
+  .modal-close { background: none; border: none; cursor: pointer; color: var(--text3); font-size: 18px; line-height: 1; border-radius: 6px; padding: 2px 5px; }
+  .modal-close:hover { background: var(--surface2); color: var(--text); }
+  .modal-search { width: 100%; padding: 8px 12px; border: 1px solid var(--border-md); border-radius: var(--radius); font-size: 13px; background: var(--surface2); color: var(--text); outline: none; margin-bottom: 10px; }
+  .modal-search:focus { border-color: var(--green); background: var(--surface); }
+  .modal-list { overflow-y: auto; flex: 1; }
+  .modal-item { display: flex; align-items: center; gap: 10px; padding: 9px 10px; border-radius: var(--radius); cursor: pointer; transition: background 0.1s; }
+  .modal-item:hover { background: var(--surface2); }
+  .modal-item-icon { font-size: 18px; width: 28px; text-align: center; flex-shrink: 0; }
+  .modal-item-info { flex: 1; min-width: 0; }
+  .modal-item-name { font-size: 13px; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .modal-item-asin { font-size: 10px; color: var(--text3); font-family: 'SF Mono', monospace; }
+  .modal-empty { text-align: center; padding: 24px; color: var(--text3); font-size: 13px; }
+
+  /* ── Add Product Modal ── */
+  .form-group { margin-bottom: 14px; }
+  .form-label { display: block; font-size: 12px; font-weight: 500; color: var(--text2); margin-bottom: 5px; }
+  .form-input { width: 100%; padding: 8px 11px; border: 1px solid var(--border-md); border-radius: var(--radius); font-size: 13px; color: var(--text); background: var(--surface); outline: none; transition: border-color 0.15s; }
+  .form-input:focus { border-color: var(--green); }
+  .form-hint { font-size: 11px; color: var(--text3); margin-top: 4px; }
+  .form-actions { display: flex; gap: 8px; justify-content: flex-end; margin-top: 16px; }
+  .btn-cancel { padding: 8px 14px; background: var(--surface2); color: var(--text2); border: 1px solid var(--border); border-radius: var(--radius); font-size: 13px; cursor: pointer; }
+  .btn-cancel:hover { background: var(--border); }
+
+  /* ── Add Collection Modal ── */
+  .emoji-picker { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .emoji-opt { width: 36px; height: 36px; border-radius: var(--radius); border: 1.5px solid var(--border); display: flex; align-items: center; justify-content: center; font-size: 18px; cursor: pointer; transition: all 0.12s; }
+  .emoji-opt:hover, .emoji-opt.selected { border-color: var(--green); background: var(--green-light); }
+
+  /* ── Toast ── */
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(8px); background: #1A1A18; color: white; padding: 9px 18px; border-radius: 99px; font-size: 13px; font-weight: 500; z-index: 999; opacity: 0; transition: all 0.22s; pointer-events: none; }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  /* ── Loading ── */
+  .loading { display: flex; align-items: center; justify-content: center; padding: 48px; color: var(--text3); gap: 8px; font-size: 13px; }
+  .spinner { width: 18px; height: 18px; border: 2px solid var(--border); border-top-color: var(--green); border-radius: 50%; animation: spin 0.7s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+</style>
+</head>
+<body>
+
+<!-- Login Screen -->
+<div id="login-screen">
+  <div class="login-logo">
+    <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+  </div>
+  <div>
+    <h1 class="login-title" style="text-align:center">Mi Casa Nueva</h1>
+    <p class="login-sub">Tu wishlist de decoración, organizada por habitación.</p>
+  </div>
+  <button class="btn-google" onclick="signInWithGoogle()">
+    <svg viewBox="0 0 24 24"><path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/><path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/><path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l3.66-2.84z"/><path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"/></svg>
+    Entrar con Google
+  </button>
+</div>
+
+<!-- App -->
+<div id="app">
+  <header>
+    <div class="header-left">
+      <div class="header-logo">
+        <svg viewBox="0 0 24 24"><path d="M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z"/></svg>
+      </div>
+      <span class="header-title">Mi Casa Nueva</span>
+    </div>
+    <div class="header-right">
+      <div id="user-avatar"></div>
+      <button class="btn-signout" onclick="signOut()">Salir</button>
+    </div>
+  </header>
+
+  <div class="tabs">
+    <div class="tab active" id="tab-productos" onclick="switchTab('productos')">🛒 Productos</div>
+    <div class="tab" id="tab-plano" onclick="switchTab('plano')">📐 Planos</div>
+  </div>
+
+  <main>
+    <!-- ── PRODUCTOS TAB ── -->
+    <div id="view-productos" class="collections-layout">
+      <div class="sidebar">
+        <div class="sidebar-section">
+          <div class="sidebar-header">Habitaciones</div>
+          <div id="collections-list"></div>
+          <div class="coll-add" onclick="openNewCollectionModal()">
+            <span class="coll-icon">＋</span> Nueva habitación
+          </div>
+        </div>
+      </div>
+      <div class="products-area">
+        <div class="area-header">
+          <div class="area-title" id="area-title">—</div>
+          <button class="btn-primary" onclick="openAddProductModal()">＋ Agregar producto</button>
+        </div>
+        <div id="products-grid" class="products-grid">
+          <div class="loading"><div class="spinner"></div> Cargando...</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PLANOS TAB ── -->
+    <div id="view-plano" class="plano-view plano-layout">
+      <div class="plano-sidebar">
+        <div class="sidebar-section">
+          <div class="sidebar-header">Habitaciones</div>
+          <div id="plano-collections-list"></div>
+        </div>
+      </div>
+      <div class="plano-main">
+        <div class="plano-container">
+          <div class="plano-toolbar">
+            <div class="plano-toolbar-left">
+              <span class="plano-name" id="plano-room-name">Selecciona una habitación</span>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;">
+              <label class="btn-outline" style="cursor:pointer;">
+                📁 Subir plano
+                <input type="file" id="plano-file-input" accept="image/*" style="display:none" onchange="uploadPlano(event)">
+              </label>
+              <button class="btn-outline" id="btn-add-pin" onclick="toggleAddPin()" disabled>
+                📍 Colocar pin
+              </button>
+            </div>
+          </div>
+          <div class="plano-canvas-wrap" id="plano-canvas-wrap">
+            <div class="plano-empty" id="plano-empty">
+              <div class="plano-empty-icon">📐</div>
+              <p>Selecciona una habitación para ver su plano</p>
+            </div>
+            <img id="plano-canvas-img" style="display:none" draggable="false">
+            <div class="plano-pins-layer" id="plano-pins-layer" onclick="handlePlanoClick(event)"></div>
+          </div>
+          <div class="plano-legend">
+            <span>Pasa el cursor sobre un pin para ver el producto</span>
+            <span class="legend-green" id="plano-pin-count"></span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+
+<!-- Modal: Agregar Producto -->
+<div class="modal-overlay" id="modal-add-product">
+  <div class="modal" style="max-height:90vh;overflow-y:auto;">
+    <div class="modal-header">
+      <span class="modal-title">Agregar producto</span>
+      <button class="modal-close" onclick="closeModal('modal-add-product')">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Link de Amazon</label>
+      <input class="form-input" id="input-link" type="url" placeholder="https://www.amazon.com.mx/dp/...">
+      <div class="form-hint">Pega el link completo del producto</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nombre del producto</label>
+      <input class="form-input" id="input-name" type="text" placeholder="Ej. Lámpara de piso nórdica">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Número de artículo (ASIN)</label>
+      <input class="form-input" id="input-asin" type="text" placeholder="Ej. B09XK82TLP" maxlength="20">
+      <div class="form-hint">Los 10 caracteres después de /dp/ en el link</div>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Notas (opcional)</label>
+      <input class="form-input" id="input-note" type="text" placeholder="Ej. Revisar si llega en color verde">
+    </div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="closeModal('modal-add-product')">Cancelar</button>
+      <button class="btn-primary" onclick="saveProduct()">Guardar producto</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Nueva Colección -->
+<div class="modal-overlay" id="modal-new-collection">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">Nueva habitación</span>
+      <button class="modal-close" onclick="closeModal('modal-new-collection')">✕</button>
+    </div>
+    <div class="form-group">
+      <label class="form-label">Nombre</label>
+      <input class="form-input" id="input-coll-name" type="text" placeholder="Ej. Sala, Recámara, Cocina...">
+    </div>
+    <div class="form-group">
+      <label class="form-label">Ícono</label>
+      <div class="emoji-picker" id="emoji-picker">
+        <div class="emoji-opt selected" data-emoji="🛋️" onclick="selectEmoji(this)">🛋️</div>
+        <div class="emoji-opt" data-emoji="🛏️" onclick="selectEmoji(this)">🛏️</div>
+        <div class="emoji-opt" data-emoji="🍳" onclick="selectEmoji(this)">🍳</div>
+        <div class="emoji-opt" data-emoji="🚿" onclick="selectEmoji(this)">🚿</div>
+        <div class="emoji-opt" data-emoji="🌿" onclick="selectEmoji(this)">🌿</div>
+        <div class="emoji-opt" data-emoji="📚" onclick="selectEmoji(this)">📚</div>
+        <div class="emoji-opt" data-emoji="💼" onclick="selectEmoji(this)">💼</div>
+        <div class="emoji-opt" data-emoji="🎮" onclick="selectEmoji(this)">🎮</div>
+        <div class="emoji-opt" data-emoji="🏠" onclick="selectEmoji(this)">🏠</div>
+        <div class="emoji-opt" data-emoji="🪴" onclick="selectEmoji(this)">🪴</div>
+      </div>
+    </div>
+    <div class="form-actions">
+      <button class="btn-cancel" onclick="closeModal('modal-new-collection')">Cancelar</button>
+      <button class="btn-primary" onclick="saveCollection()">Crear habitación</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modal: Seleccionar producto para pin -->
+<div class="modal-overlay" id="modal-pick-product">
+  <div class="modal">
+    <div class="modal-header">
+      <span class="modal-title">¿Qué producto va aquí?</span>
+      <button class="modal-close" onclick="closeModal('modal-pick-product')">✕</button>
+    </div>
+    <input class="modal-search" id="pick-search" type="text" placeholder="Buscar producto..." oninput="filterPickList()">
+    <div class="modal-list" id="pick-list"></div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ── Firebase Config ──
+const firebaseConfig = {
+  apiKey: "AIzaSyCpfJ1FWPbMAJvevRYJdpdht4-43szyY4M",
+  authDomain: "mi-casa-nueva-e228e.firebaseapp.com",
+  projectId: "mi-casa-nueva-e228e",
+  storageBucket: "mi-casa-nueva-e228e.firebasestorage.app",
+  messagingSenderId: "229534699403",
+  appId: "1:229534699403:web:39580956be538f5b41298e"
+};
+
+firebase.initializeApp(firebaseConfig);
+const auth = firebase.auth();
+const db = firebase.firestore();
+
+// ── State ──
+let currentUser = null;
+let collections = [];
+let activeCollectionId = null;
+let products = [];
+let isAddingPin = false;
+let pendingPinPos = null;
+let planoActiveCollectionId = null;
+let allProducts = {}; // { collId: [products] }
+
+// ── Auth ──
+auth.onAuthStateChanged(user => {
+  if (user) {
+    currentUser = user;
+    document.getElementById('login-screen').style.display = 'none';
+    document.getElementById('app').style.display = 'flex';
+    renderUserAvatar(user);
+    loadCollections();
+  } else {
+    document.getElementById('login-screen').style.display = 'flex';
+    document.getElementById('app').style.display = 'none';
+  }
+});
+
+function signInWithGoogle() {
+  const provider = new firebase.auth.GoogleAuthProvider();
+  auth.signInWithPopup(provider).catch(e => showToast('Error al iniciar sesión'));
+}
+
+function signOut() {
+  auth.signOut();
+}
+
+function renderUserAvatar(user) {
+  const el = document.getElementById('user-avatar');
+  if (user.photoURL) {
+    el.innerHTML = `<img class="avatar" src="${user.photoURL}" alt="${user.displayName}">`;
+  } else {
+    const initials = (user.displayName || user.email || 'U').charAt(0).toUpperCase();
+    el.innerHTML = `<div class="avatar-fallback">${initials}</div>`;
+  }
+}
+
+// ── Tabs ──
+function switchTab(tab) {
+  document.getElementById('tab-productos').classList.toggle('active', tab === 'productos');
+  document.getElementById('tab-plano').classList.toggle('active', tab === 'plano');
+  document.getElementById('view-productos').style.display = tab === 'productos' ? 'flex' : 'none';
+  document.getElementById('view-plano').style.display = tab === 'plano' ? 'flex' : 'none';
+  if (tab === 'plano') renderPlanoSidebar();
+}
+
+// ── Collections ──
+function collectionsRef() {
+  return db.collection('users').doc(currentUser.uid).collection('collections');
+}
+
+function productsRef(collId) {
+  return db.collection('users').doc(currentUser.uid).collection('collections').doc(collId).collection('products');
+}
+
+function planoRef(collId) {
+  return db.collection('users').doc(currentUser.uid).collection('planoPins').doc(collId);
+}
+
+async function loadCollections() {
+  const snap = await collectionsRef().orderBy('createdAt').get();
+  collections = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+  // Default collections if empty
+  if (collections.length === 0) {
+    const defaults = [
+      { name: 'Sala', icon: '🛋️' },
+      { name: 'Recámara', icon: '🛏️' },
+      { name: 'Cocina', icon: '🍳' },
+      { name: 'Baño', icon: '🚿' },
+    ];
+    for (const d of defaults) {
+      const ref = await collectionsRef().add({ ...d, createdAt: firebase.firestore.FieldValue.serverTimestamp() });
+      collections.push({ id: ref.id, ...d });
+    }
+  }
+
+  renderCollectionsSidebar();
+  if (collections.length > 0) selectCollection(collections[0].id);
+}
+
+function renderCollectionsSidebar() {
+  const list = document.getElementById('collections-list');
+  list.innerHTML = collections.map(c => `
+    <div class="coll-item ${c.id === activeCollectionId ? 'active' : ''}" onclick="selectCollection('${c.id}')">
+      <span class="coll-icon">${c.icon}</span>
+      <span>${c.name}</span>
+      <span class="coll-count" id="count-${c.id}">—</span>
+    </div>
+  `).join('');
+}
+
+async function selectCollection(id) {
+  activeCollectionId = id;
+  renderCollectionsSidebar();
+  const coll = collections.find(c => c.id === id);
+  document.getElementById('area-title').innerHTML = `${coll.icon} ${coll.name}`;
+  await loadProducts(id);
+}
+
+// ── Products ──
+async function loadProducts(collId) {
+  const grid = document.getElementById('products-grid');
+  grid.innerHTML = '<div class="loading"><div class="spinner"></div> Cargando...</div>';
+  const snap = await productsRef(collId).orderBy('createdAt').get();
+  products = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  allProducts[collId] = products;
+
+  // update count badge
+  const countEl = document.getElementById(`count-${collId}`);
+  if (countEl) countEl.textContent = products.length;
+
+  renderProducts();
+}
+
+function renderProducts() {
+  const grid = document.getElementById('products-grid');
+  if (products.length === 0) {
+    grid.innerHTML = `
+      <div class="add-card" onclick="openAddProductModal()">
+        <div class="add-card-icon">＋</div>
+        <span>Pegar link de Amazon</span>
+      </div>
+    `;
+    return;
+  }
+  grid.innerHTML = products.map(p => `
+    <div class="product-card">
+      <div class="card-thumb">${p.thumb ? `<img src="${p.thumb}" alt="${p.name}">` : getProductEmoji(p.name)}</div>
+      <div class="card-body">
+        <div class="card-name">${p.name}</div>
+        ${p.asin ? `<div class="card-asin">${p.asin}</div>` : ''}
+        ${p.note ? `<div class="card-note">${p.note}</div>` : ''}
+      </div>
+      <div class="card-footer">
+        ${p.link ? `<a class="card-link" href="${p.link}" target="_blank">Ver en Amazon ↗</a>` : '<span></span>'}
+        <button class="card-delete" onclick="deleteProduct('${p.id}')" title="Eliminar">✕</button>
+      </div>
+    </div>
+  `).join('') + `
+    <div class="add-card" onclick="openAddProductModal()">
+      <div class="add-card-icon">＋</div>
+      <span>Agregar otro</span>
+    </div>
+  `;
+}
+
+function getProductEmoji(name) {
+  const n = (name || '').toLowerCase();
+  if (n.includes('lamp') || n.includes('luz') || n.includes('luce')) return '💡';
+  if (n.includes('silla') || n.includes('sillón') || n.includes('chair')) return '🪑';
+  if (n.includes('mesa') || n.includes('table')) return '🪞';
+  if (n.includes('sofa') || n.includes('sofá') || n.includes('couch')) return '🛋️';
+  if (n.includes('cama') || n.includes('bed')) return '🛏️';
+  if (n.includes('espejo') || n.includes('mirror')) return '🪞';
+  if (n.includes('planta') || n.includes('plant')) return '🪴';
+  if (n.includes('alfombra') || n.includes('rug')) return '🟫';
+  if (n.includes('cortina') || n.includes('curtain')) return '🪟';
+  return '📦';
+}
+
+// ── Add Product Modal ──
+function openAddProductModal() {
+  if (!activeCollectionId) { showToast('Selecciona una habitación primero'); return; }
+  ['input-link','input-name','input-asin','input-note'].forEach(id => document.getElementById(id).value = '');
+  openModal('modal-add-product');
+  document.getElementById('input-link').focus();
+  // Auto-extract ASIN from link
+  document.getElementById('input-link').addEventListener('input', function() {
+    const asinMatch = this.value.match(/\/dp\/([A-Z0-9]{10})/);
+    if (asinMatch) document.getElementById('input-asin').value = asinMatch[1];
+  }, { once: false });
+}
+
+async function saveProduct() {
+  const link = document.getElementById('input-link').value.trim();
+  const name = document.getElementById('input-name').value.trim();
+  const asin = document.getElementById('input-asin').value.trim().toUpperCase();
+  const note = document.getElementById('input-note').value.trim();
+
+  if (!name) { showToast('El nombre es obligatorio'); return; }
+
+  const data = {
+    link: link || '',
+    name,
+    asin: asin || '',
+    note: note || '',
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  };
+
+  await productsRef(activeCollectionId).add(data);
+  closeModal('modal-add-product');
+  showToast('Producto guardado ✓');
+  await loadProducts(activeCollectionId);
+}
+
+async function deleteProduct(productId) {
+  if (!confirm('¿Eliminar este producto?')) return;
+
+  // Also remove pins linked to this product
+  const planoData = await planoRef(activeCollectionId).get();
+  if (planoData.exists) {
+    const pins = (planoData.data().pins || []).filter(p => p.productId !== productId);
+    await planoRef(activeCollectionId).update({ pins });
+  }
+
+  await productsRef(activeCollectionId).doc(productId).delete();
+  showToast('Producto eliminado');
+  await loadProducts(activeCollectionId);
+}
+
+// ── New Collection Modal ──
+let selectedEmoji = '🛋️';
+
+function openNewCollectionModal() {
+  document.getElementById('input-coll-name').value = '';
+  selectedEmoji = '🛋️';
+  document.querySelectorAll('.emoji-opt').forEach(el => {
+    el.classList.toggle('selected', el.dataset.emoji === selectedEmoji);
+  });
+  openModal('modal-new-collection');
+  document.getElementById('input-coll-name').focus();
+}
+
+function selectEmoji(el) {
+  document.querySelectorAll('.emoji-opt').forEach(e => e.classList.remove('selected'));
+  el.classList.add('selected');
+  selectedEmoji = el.dataset.emoji;
+}
+
+async function saveCollection() {
+  const name = document.getElementById('input-coll-name').value.trim();
+  if (!name) { showToast('Escribe un nombre'); return; }
+  const ref = await collectionsRef().add({
+    name, icon: selectedEmoji,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp()
+  });
+  collections.push({ id: ref.id, name, icon: selectedEmoji });
+  closeModal('modal-new-collection');
+  renderCollectionsSidebar();
+  selectCollection(ref.id);
+  showToast(`Habitación "${name}" creada ✓`);
+}
+
+// ── Plano ──
+function renderPlanoSidebar() {
+  const list = document.getElementById('plano-collections-list');
+  list.innerHTML = collections.map(c => `
+    <div class="coll-item ${c.id === planoActiveCollectionId ? 'active' : ''}" onclick="selectPlanoCollection('${c.id}')">
+      <span class="coll-icon">${c.icon}</span>
+      <span>${c.name}</span>
+    </div>
+  `).join('');
+}
+
+async function selectPlanoCollection(id) {
+  planoActiveCollectionId = id;
+  renderPlanoSidebar();
+  const coll = collections.find(c => c.id === id);
+  document.getElementById('plano-room-name').textContent = `${coll.icon} ${coll.name}`;
+  document.getElementById('btn-add-pin').disabled = false;
+  isAddingPin = false;
+  document.getElementById('btn-add-pin').classList.remove('active');
+  document.getElementById('btn-add-pin').textContent = '📍 Colocar pin';
+  await loadPlano(id);
+}
+
+async function loadPlano(collId) {
+  const data = await planoRef(collId).get();
+  const planoData = data.exists ? data.data() : {};
+  const imgEl = document.getElementById('plano-canvas-img');
+  const emptyEl = document.getElementById('plano-empty');
+
+  // Soporta base64 (nuevo) o imageUrl (legacy)
+  const imgSrc = planoData.imageBase64 || planoData.imageUrl || null;
+
+  if (imgSrc) {
+    imgEl.src = imgSrc;
+    imgEl.style.display = 'block';
+    emptyEl.style.display = 'none';
+  } else {
+    imgEl.style.display = 'none';
+    emptyEl.style.display = 'flex';
+    emptyEl.querySelector('p').textContent = 'Sube el plano de esta habitación para empezar';
+  }
+
+  const pins = planoData.pins || [];
+  renderPins(pins, collId);
+}
+
+function renderPins(pins, collId) {
+  const layer = document.getElementById('plano-pins-layer');
+  const countEl = document.getElementById('plano-pin-count');
+  countEl.textContent = pins.length > 0 ? `${pins.length} pin${pins.length !== 1 ? 's' : ''}` : '';
+
+  // Load products for this collection if needed
+  const collProducts = allProducts[collId] || [];
+
+  layer.innerHTML = pins.map((pin, i) => {
+    const product = collProducts.find(p => p.id === pin.productId);
+    const name = product ? product.name : pin.name || 'Producto';
+    const asin = product ? product.asin : pin.asin || '';
+    const link = product ? product.link : pin.link || '';
+    const num = i + 1;
+
+    // Adjust tooltip position for pins near right/bottom edges
+    const nearRight = pin.x > 75;
+    const tooltipStyle = nearRight
+      ? 'left:auto;right:0;transform:none;'
+      : 'left:50%;transform:translateX(-50%);';
+    const arrowStyle = nearRight
+      ? 'left:auto;right:16px;'
+      : 'left:50%;transform:translateX(-50%) rotate(45deg);';
+
+    return `
+      <div class="pin-wrapper" style="left:${pin.x}%;top:${pin.y}%;" data-pin-index="${i}">
+        <div class="pin-btn">${num}</div>
+        <button class="pin-delete-btn" onclick="deletePin(${i})" title="Quitar pin">✕</button>
+        <div class="pin-tooltip-box" style="${tooltipStyle}">
+          ${asin ? `<div class="tt-num">Artículo #${asin}</div>` : ''}
+          <div class="tt-name">${name}</div>
+          ${link ? `<a class="tt-link" href="${link}" target="_blank">🛒 Ver en Amazon</a>` : ''}
+          <div class="tt-arrow" style="${arrowStyle}"></div>
+        </div>
+      </div>
+    `;
+  }).join('');
+}
+
+async function uploadPlano(event) {
+  const file = event.target.files[0];
+  if (!file || !planoActiveCollectionId) return;
+
+  // Firestore tiene límite de 1MB por documento — comprimimos si es necesario
+  if (file.size > 1.5 * 1024 * 1024) {
+    showToast('Imagen muy grande, comprimiendo...');
+  } else {
+    showToast('Cargando plano...');
+  }
+
+  try {
+    const base64 = await compressAndEncodeImage(file, 1200, 0.75);
+    await planoRef(planoActiveCollectionId).set({ imageBase64: base64 }, { merge: true });
+    showToast('Plano guardado ✓');
+    await loadPlano(planoActiveCollectionId);
+  } catch (e) {
+    showToast('Error: imagen demasiado grande. Usa una foto más pequeña.');
+    console.error(e);
+  }
+  event.target.value = '';
+}
+
+function compressAndEncodeImage(file, maxWidth, quality) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const img = new Image();
+      img.onload = () => {
+        const canvas = document.createElement('canvas');
+        let w = img.width, h = img.height;
+        if (w > maxWidth) { h = Math.round(h * maxWidth / w); w = maxWidth; }
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext('2d');
+        ctx.drawImage(img, 0, 0, w, h);
+        const base64 = canvas.toDataURL('image/jpeg', quality);
+        // Firestore doc limit ~1MB base64
+        if (base64.length > 900000) {
+          // Try again with lower quality
+          const base64b = canvas.toDataURL('image/jpeg', 0.5);
+          if (base64b.length > 900000) {
+            reject(new Error('Imagen demasiado grande incluso comprimida'));
+          } else {
+            resolve(base64b);
+          }
+        } else {
+          resolve(base64);
+        }
+      };
+      img.onerror = reject;
+      img.src = e.target.result;
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
+}
+
+function toggleAddPin() {
+  const imgEl = document.getElementById('plano-canvas-img');
+  if (imgEl.style.display === 'none') {
+    showToast('Sube el plano primero');
+    return;
+  }
+  isAddingPin = !isAddingPin;
+  const btn = document.getElementById('btn-add-pin');
+  const layer = document.getElementById('plano-pins-layer');
+  btn.classList.toggle('active', isAddingPin);
+  btn.textContent = isAddingPin ? '✕ Cancelar' : '📍 Colocar pin';
+  layer.classList.toggle('adding', isAddingPin);
+  if (isAddingPin) showToast('Haz clic en el plano para colocar un pin');
+}
+
+function handlePlanoClick(event) {
+  if (!isAddingPin) return;
+  const layer = document.getElementById('plano-pins-layer');
+  const rect = layer.getBoundingClientRect();
+  const x = ((event.clientX - rect.left) / rect.width) * 100;
+  const y = ((event.clientY - rect.top) / rect.height) * 100;
+  pendingPinPos = { x: parseFloat(x.toFixed(2)), y: parseFloat(y.toFixed(2)) };
+
+  // Load products for this room and open picker
+  loadProductsForPicker();
+}
+
+async function loadProductsForPicker() {
+  if (!allProducts[planoActiveCollectionId]) {
+    const snap = await productsRef(planoActiveCollectionId).orderBy('createdAt').get();
+    allProducts[planoActiveCollectionId] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+  }
+  renderPickList(allProducts[planoActiveCollectionId]);
+  openModal('modal-pick-product');
+}
+
+function renderPickList(prods) {
+  const list = document.getElementById('pick-list');
+  if (prods.length === 0) {
+    list.innerHTML = '<div class="modal-empty">No hay productos en esta habitación.<br>Agrégalos desde la pestaña Productos.</div>';
+    return;
+  }
+  list.innerHTML = prods.map(p => `
+    <div class="modal-item" onclick="placePin('${p.id}')">
+      <div class="modal-item-icon">${getProductEmoji(p.name)}</div>
+      <div class="modal-item-info">
+        <div class="modal-item-name">${p.name}</div>
+        ${p.asin ? `<div class="modal-item-asin">${p.asin}</div>` : ''}
+      </div>
+    </div>
+  `).join('');
+}
+
+function filterPickList() {
+  const q = document.getElementById('pick-search').value.toLowerCase();
+  const prods = (allProducts[planoActiveCollectionId] || []).filter(p =>
+    p.name.toLowerCase().includes(q) || (p.asin || '').toLowerCase().includes(q)
+  );
+  renderPickList(prods);
+}
+
+async function placePin(productId) {
+  closeModal('modal-pick-product');
+  toggleAddPin(); // turn off adding mode
+
+  const data = await planoRef(planoActiveCollectionId).get();
+  const pins = data.exists ? (data.data().pins || []) : [];
+  pins.push({ ...pendingPinPos, productId });
+  await planoRef(planoActiveCollectionId).set({ pins }, { merge: true });
+
+  showToast('Pin colocado ✓');
+  await loadPlano(planoActiveCollectionId);
+}
+
+async function deletePin(index) {
+  const data = await planoRef(planoActiveCollectionId).get();
+  const pins = data.exists ? (data.data().pins || []) : [];
+  pins.splice(index, 1);
+  await planoRef(planoActiveCollectionId).set({ pins }, { merge: true });
+  showToast('Pin eliminado');
+  await loadPlano(planoActiveCollectionId);
+}
+
+// ── Modals ──
+function openModal(id) { document.getElementById(id).classList.add('open'); }
+function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+
+document.addEventListener('click', e => {
+  ['modal-add-product','modal-new-collection','modal-pick-product'].forEach(id => {
+    const overlay = document.getElementById(id);
+    if (e.target === overlay) closeModal(id);
+  });
+});
+
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    ['modal-add-product','modal-new-collection','modal-pick-product'].forEach(closeModal);
+    if (isAddingPin) toggleAddPin();
+  }
+});
+
+// ── Toast ──
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2200);
+}
+
+// Init tab state
+document.getElementById('view-productos').style.display = 'flex';
+document.getElementById('view-plano').style.display = 'none';
+</script>
+</body>
+</html>
