@@ -102,9 +102,14 @@
   .card-delete:hover { color: #c0392b; background: #fdecea; }
   .add-card { background: var(--surface2); border: 1.5px dashed var(--border-md); border-radius: var(--radius-lg); min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; cursor: pointer; color: var(--text3); font-size: 12px; transition: all 0.15s; }
   .add-card:hover { border-color: var(--green); color: var(--green); background: var(--green-light); }
-  .add-card-icon { font-size: 24px; }
-  .empty-state { text-align: center; padding: 48px 20px; color: var(--text3); }
-  .empty-state p { font-size: 13px; margin-top: 8px; }
+  .card-price { font-size: 13px; font-weight: 600; color: var(--green-dark); margin-top: 4px; }
+  .card-actions { display: flex; gap: 4px; }
+  .card-edit { background: none; border: none; cursor: pointer; color: var(--text3); font-size: 13px; padding: 2px 5px; line-height: 1; border-radius: 4px; }
+  .card-edit:hover { color: var(--green); background: var(--green-light); }
+  .room-total-bar { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 16px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
+  .room-total-label { font-size: 13px; color: var(--text2); }
+  .room-total-amount { font-size: 18px; font-weight: 700; color: var(--green-dark); letter-spacing: -0.5px; }
+  .room-total-count { font-size: 11px; color: var(--text3); margin-top: 1px; text-align: right; }
 
   /* ── Plano View ── */
   .plano-view { display: none; }
@@ -241,6 +246,15 @@
           <div class="area-title" id="area-title">—</div>
           <button class="btn-primary" onclick="openAddProductModal()">＋ Agregar producto</button>
         </div>
+        <div id="room-total-bar" class="room-total-bar" style="display:none;">
+          <div>
+            <div class="room-total-label">Total estimado de la habitación</div>
+          </div>
+          <div>
+            <div class="room-total-amount" id="room-total-amount">$0</div>
+            <div class="room-total-count" id="room-total-count"></div>
+          </div>
+        </div>
         <div id="products-grid" class="products-grid">
           <div class="loading"><div class="spinner"></div> Cargando...</div>
         </div>
@@ -293,7 +307,7 @@
 <div class="modal-overlay" id="modal-add-product">
   <div class="modal" style="max-height:90vh;overflow-y:auto;">
     <div class="modal-header">
-      <span class="modal-title">Agregar producto</span>
+      <span class="modal-title" id="modal-product-title">Agregar producto</span>
       <button class="modal-close" onclick="closeModal('modal-add-product')">✕</button>
     </div>
     <!-- Preview de imagen -->
@@ -323,12 +337,16 @@
       <input class="form-input" id="input-asin" type="text" placeholder="Ej. B09XK82TLP" maxlength="20">
     </div>
     <div class="form-group">
+      <label class="form-label">Precio (opcional)</label>
+      <input class="form-input" id="input-price" type="number" min="0" step="0.01" placeholder="Ej. 1299.00">
+    </div>
+    <div class="form-group">
       <label class="form-label">Notas (opcional)</label>
       <input class="form-input" id="input-note" type="text" placeholder="Ej. Revisar si llega en color verde">
     </div>
     <div class="form-actions">
       <button class="btn-cancel" onclick="closeModal('modal-add-product')">Cancelar</button>
-      <button class="btn-primary" onclick="saveProduct()">Guardar producto</button>
+      <button class="btn-primary" id="btn-save-product" onclick="saveProduct()">Guardar producto</button>
     </div>
   </div>
 </div>
@@ -519,15 +537,31 @@ async function loadProducts(collId) {
 
 function renderProducts() {
   const grid = document.getElementById('products-grid');
+  const totalBar = document.getElementById('room-total-bar');
+
   if (products.length === 0) {
+    totalBar.style.display = 'none';
     grid.innerHTML = `
       <div class="add-card" onclick="openAddProductModal()">
         <div class="add-card-icon">＋</div>
-        <span>Pegar link de Amazon</span>
+        <span>Agregar primer producto</span>
       </div>
     `;
     return;
   }
+
+  // Calcular total
+  const withPrice = products.filter(p => p.price && p.price > 0);
+  const total = withPrice.reduce((sum, p) => sum + parseFloat(p.price), 0);
+  if (withPrice.length > 0) {
+    totalBar.style.display = 'flex';
+    document.getElementById('room-total-amount').textContent = formatPrice(total);
+    document.getElementById('room-total-count').textContent =
+      `${withPrice.length} de ${products.length} producto${products.length !== 1 ? 's' : ''} con precio`;
+  } else {
+    totalBar.style.display = 'none';
+  }
+
   grid.innerHTML = products.map(p => `
     <div class="product-card">
       <div class="card-thumb">
@@ -538,12 +572,16 @@ function renderProducts() {
       </div>
       <div class="card-body">
         <div class="card-name">${p.name}</div>
+        ${p.price ? `<div class="card-price">${formatPrice(p.price)}</div>` : ''}
         ${p.asin ? `<div class="card-asin">${p.asin}</div>` : ''}
         ${p.note ? `<div class="card-note">${p.note}</div>` : ''}
       </div>
       <div class="card-footer">
-        ${p.link ? `<a class="card-link" href="${p.link}" target="_blank">Ver en Amazon ↗</a>` : '<span></span>'}
-        <button class="card-delete" onclick="deleteProduct('${p.id}')" title="Eliminar">✕</button>
+        ${p.link ? `<a class="card-link" href="${p.link}" target="_blank">Ver ↗</a>` : '<span></span>'}
+        <div class="card-actions">
+          <button class="card-edit" onclick="openEditProductModal('${p.id}')" title="Editar">✏️</button>
+          <button class="card-delete" onclick="deleteProduct('${p.id}')" title="Eliminar">✕</button>
+        </div>
       </div>
     </div>
   `).join('') + `
@@ -552,6 +590,10 @@ function renderProducts() {
       <span>Agregar otro</span>
     </div>
   `;
+}
+
+function formatPrice(amount) {
+  return new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN', maximumFractionDigits: 0 }).format(amount);
 }
 
 function getProductEmoji(name) {
@@ -568,26 +610,66 @@ function getProductEmoji(name) {
   return '📦';
 }
 
-// ── Add Product Modal ──
+// ── Add / Edit Product Modal ──
 let pendingProductPhoto = null;
+let editingProductId = null;
 
 function openAddProductModal() {
   if (!activeCollectionId) { showToast('Selecciona una habitación primero'); return; }
-  ['input-link','input-name','input-asin','input-note'].forEach(id => document.getElementById(id).value = '');
-  // Reset foto
+  editingProductId = null;
+  document.getElementById('modal-product-title').textContent = 'Agregar producto';
+  document.getElementById('btn-save-product').textContent = 'Guardar producto';
+  ['input-link','input-name','input-asin','input-note','input-price'].forEach(id => document.getElementById(id).value = '');
+  resetPhotoPreview();
+  openModal('modal-add-product');
+  document.getElementById('input-name').focus();
+  setupAsinListener();
+}
+
+function openEditProductModal(productId) {
+  const p = products.find(pr => pr.id === productId);
+  if (!p) return;
+  editingProductId = productId;
+  document.getElementById('modal-product-title').textContent = 'Editar producto';
+  document.getElementById('btn-save-product').textContent = 'Guardar cambios';
+
+  document.getElementById('input-name').value = p.name || '';
+  document.getElementById('input-link').value = p.link || '';
+  document.getElementById('input-asin').value = p.asin || '';
+  document.getElementById('input-note').value = p.note || '';
+  document.getElementById('input-price').value = p.price || '';
+
+  // Foto existente
+  pendingProductPhoto = p.thumb || null;
+  if (p.thumb) {
+    document.getElementById('img-preview').src = p.thumb;
+    document.getElementById('img-preview').style.display = 'block';
+    document.getElementById('img-placeholder').style.display = 'none';
+    document.getElementById('img-remove-btn').style.display = 'flex';
+  } else {
+    resetPhotoPreview();
+  }
+
+  openModal('modal-add-product');
+  document.getElementById('input-name').focus();
+  setupAsinListener();
+}
+
+function setupAsinListener() {
+  const linkInput = document.getElementById('input-link');
+  linkInput.oninput = function() {
+    const asinMatch = this.value.match(/\/dp\/([A-Z0-9]{10})/);
+    if (asinMatch) document.getElementById('input-asin').value = asinMatch[1];
+  };
+}
+
+function resetPhotoPreview() {
   pendingProductPhoto = null;
   document.getElementById('img-preview').style.display = 'none';
   document.getElementById('img-preview').src = '';
   document.getElementById('img-placeholder').style.display = 'flex';
   document.getElementById('img-remove-btn').style.display = 'none';
   document.getElementById('input-photo').value = '';
-  openModal('modal-add-product');
-  document.getElementById('input-name').focus();
-  // Auto-extract ASIN from link
-  document.getElementById('input-link').addEventListener('input', function() {
-    const asinMatch = this.value.match(/\/dp\/([A-Z0-9]{10})/);
-    if (asinMatch) document.getElementById('input-asin').value = asinMatch[1];
-  }, { once: false });
 }
 
 function previewProductPhoto(event) {
@@ -604,12 +686,7 @@ function previewProductPhoto(event) {
 
 function removeProductPhoto(event) {
   event.stopPropagation();
-  pendingProductPhoto = null;
-  document.getElementById('img-preview').style.display = 'none';
-  document.getElementById('img-preview').src = '';
-  document.getElementById('img-placeholder').style.display = 'flex';
-  document.getElementById('img-remove-btn').style.display = 'none';
-  document.getElementById('input-photo').value = '';
+  resetPhotoPreview();
 }
 
 async function saveProduct() {
@@ -617,6 +694,8 @@ async function saveProduct() {
   const name = document.getElementById('input-name').value.trim();
   const asin = document.getElementById('input-asin').value.trim().toUpperCase();
   const note = document.getElementById('input-note').value.trim();
+  const priceRaw = document.getElementById('input-price').value.trim();
+  const price = priceRaw ? parseFloat(priceRaw) : null;
 
   if (!name) { showToast('El nombre es obligatorio'); return; }
 
@@ -625,14 +704,22 @@ async function saveProduct() {
     name,
     asin: asin || '',
     note: note || '',
+    price: price || null,
     thumb: pendingProductPhoto || '',
-    createdAt: firebase.firestore.FieldValue.serverTimestamp()
   };
 
-  await productsRef(activeCollectionId).add(data);
+  if (editingProductId) {
+    await productsRef(activeCollectionId).doc(editingProductId).update(data);
+    showToast('Producto actualizado ✓');
+  } else {
+    data.createdAt = firebase.firestore.FieldValue.serverTimestamp();
+    await productsRef(activeCollectionId).add(data);
+    showToast('Producto guardado ✓');
+  }
+
   pendingProductPhoto = null;
+  editingProductId = null;
   closeModal('modal-add-product');
-  showToast('Producto guardado ✓');
   await loadProducts(activeCollectionId);
 }
 
