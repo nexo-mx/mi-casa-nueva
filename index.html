@@ -15,21 +15,21 @@
   /* ── Reset & Base ── */
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
   :root {
-    --green: #1D9E75;
-    --green-dark: #0F6E56;
-    --green-light: #E1F5EE;
-    --green-text: #085041;
-    --bg: #F5F2EC;
-    --surface: #FFFFFF;
-    --surface2: #F0EDE6;
-    --border: rgba(0,0,0,0.09);
-    --border-md: rgba(0,0,0,0.15);
-    --text: #1A1A18;
-    --text2: #6B6860;
-    --text3: #A09D96;
+    --green: #27C48A;
+    --green-dark: #1D9E75;
+    --green-light: #0e2e23;
+    --green-text: #5debb5;
+    --bg: #111214;
+    --surface: #1a1b1e;
+    --surface2: #222428;
+    --border: rgba(255,255,255,0.07);
+    --border-md: rgba(255,255,255,0.12);
+    --text: #e8e8e6;
+    --text2: #9b9997;
+    --text3: #5c5b59;
     --radius: 10px;
     --radius-lg: 14px;
-    --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 12px rgba(0,0,0,0.05);
+    --shadow: 0 1px 3px rgba(0,0,0,0.4), 0 4px 12px rgba(0,0,0,0.3);
   }
   body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; font-size: 14px; line-height: 1.5; }
 
@@ -63,7 +63,7 @@
   .tab:hover:not(.active) { color: var(--text); }
 
   /* ── Main Content ── */
-  main { flex: 1; padding: 20px; max-width: 900px; margin: 0 auto; width: 100%; }
+  main { flex: 1; padding: 20px 28px; width: 100%; }
 
   /* ── Collections Sidebar + Grid ── */
   .collections-layout { display: flex; gap: 20px; }
@@ -72,10 +72,10 @@
   .sidebar-header { padding: 12px 14px; font-size: 11px; font-weight: 600; color: var(--text3); letter-spacing: 0.06em; text-transform: uppercase; border-bottom: 1px solid var(--border); }
   .coll-item { display: flex; align-items: center; gap: 9px; padding: 10px 14px; cursor: pointer; font-size: 13px; color: var(--text2); border-left: 2.5px solid transparent; transition: all 0.12s; }
   .coll-item:hover { background: var(--surface2); color: var(--text); }
-  .coll-item.active { background: var(--green-light); color: var(--green-dark); border-left-color: var(--green); font-weight: 500; }
+  .coll-item.active { background: var(--green-light); color: var(--green-text); border-left-color: var(--green); font-weight: 500; }
   .coll-icon { font-size: 16px; width: 20px; text-align: center; }
   .coll-count { margin-left: auto; font-size: 11px; color: var(--text3); background: var(--surface2); padding: 1px 7px; border-radius: 99px; }
-  .coll-item.active .coll-count { background: white; color: var(--green-text); }
+  .coll-item.active .coll-count { background: rgba(39,196,138,0.15); color: var(--green-text); }
   .coll-add { display: flex; align-items: center; gap: 9px; padding: 10px 14px; cursor: pointer; font-size: 13px; color: var(--green); border-top: 1px solid var(--border); }
   .coll-add:hover { background: var(--green-light); }
 
@@ -99,16 +99,16 @@
   .card-link { font-size: 11px; color: var(--green); text-decoration: none; display: flex; align-items: center; gap: 4px; }
   .card-link:hover { text-decoration: underline; }
   .card-delete { background: none; border: none; cursor: pointer; color: var(--text3); font-size: 14px; padding: 2px; line-height: 1; border-radius: 4px; }
-  .card-delete:hover { color: #c0392b; background: #fdecea; }
+  .card-delete:hover { color: #ff6b6b; background: rgba(255,80,80,0.12); }
   .add-card { background: var(--surface2); border: 1.5px dashed var(--border-md); border-radius: var(--radius-lg); min-height: 180px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; cursor: pointer; color: var(--text3); font-size: 12px; transition: all 0.15s; }
   .add-card:hover { border-color: var(--green); color: var(--green); background: var(--green-light); }
-  .card-price { font-size: 13px; font-weight: 600; color: var(--green-dark); margin-top: 4px; }
+  .card-price { font-size: 13px; font-weight: 600; color: var(--green); margin-top: 4px; }
   .card-actions { display: flex; gap: 4px; }
   .card-edit { background: none; border: none; cursor: pointer; color: var(--text3); font-size: 13px; padding: 2px 5px; line-height: 1; border-radius: 4px; }
   .card-edit:hover { color: var(--green); background: var(--green-light); }
   .room-total-bar { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 12px 16px; margin-bottom: 14px; display: flex; align-items: center; justify-content: space-between; }
   .room-total-label { font-size: 13px; color: var(--text2); }
-  .room-total-amount { font-size: 18px; font-weight: 700; color: var(--green-dark); letter-spacing: -0.5px; }
+  .room-total-amount { font-size: 18px; font-weight: 700; color: var(--green); letter-spacing: -0.5px; }
   .room-total-count { font-size: 11px; color: var(--text3); margin-top: 1px; text-align: right; }
 
   /* ── Plano View ── */
@@ -122,8 +122,8 @@
   .plano-name { font-size: 14px; font-weight: 500; }
   .btn-outline { display: inline-flex; align-items: center; gap: 5px; padding: 6px 12px; background: var(--surface); color: var(--text); border: 1px solid var(--border-md); border-radius: var(--radius); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s; }
   .btn-outline:hover { background: var(--surface2); }
-  .btn-outline.active { background: var(--green-light); color: var(--green-dark); border-color: var(--green); }
-  .plano-canvas-wrap { position: relative; width: 100%; background: #E8E4DC; min-height: 380px; }
+  .btn-outline.active { background: var(--green-light); color: var(--green-text); border-color: var(--green); }
+  .plano-canvas-wrap { position: relative; width: 100%; background: #0d0e10; min-height: 380px; }
   #plano-canvas-img { display: block; width: 100%; max-height: 500px; object-fit: contain; user-select: none; }
   .plano-empty { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 380px; color: var(--text3); }
   .plano-empty-icon { font-size: 40px; }
@@ -133,7 +133,7 @@
   .pin-wrapper { position: absolute; transform: translate(-50%, -50%); pointer-events: all; }
   .pin-btn { width: 24px; height: 24px; border-radius: 50%; background: var(--green); border: 2.5px solid white; display: flex; align-items: center; justify-content: center; font-size: 10px; font-weight: 600; color: white; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.22); transition: transform 0.12s; position: relative; }
   .pin-btn:hover { transform: scale(1.25); background: var(--green-dark); }
-  .pin-tooltip-box { display: none; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: var(--surface); border: 1px solid var(--border-md); border-radius: var(--radius); padding: 9px 12px; white-space: nowrap; z-index: 50; min-width: 190px; box-shadow: 0 4px 16px rgba(0,0,0,0.12); pointer-events: none; }
+  .pin-tooltip-box { display: none; position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%); background: #2a2b2f; border: 1px solid var(--border-md); border-radius: var(--radius); padding: 9px 12px; white-space: nowrap; z-index: 50; min-width: 190px; box-shadow: 0 4px 16px rgba(0,0,0,0.5); pointer-events: none; }
   .pin-btn:hover + .pin-tooltip-box, .pin-tooltip-box:hover { display: block; }
   .pin-tooltip-box { pointer-events: all; }
   .pin-btn:hover ~ .pin-tooltip-box { display: block; }
@@ -142,7 +142,7 @@
   .tt-name { font-size: 12px; font-weight: 500; color: var(--text); margin-bottom: 6px; line-height: 1.3; white-space: normal; max-width: 180px; }
   .tt-link { font-size: 11px; color: var(--green); text-decoration: none; display: flex; align-items: center; gap: 4px; }
   .tt-link:hover { text-decoration: underline; }
-  .tt-arrow { position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%) rotate(45deg); width: 8px; height: 8px; background: var(--surface); border-right: 1px solid var(--border-md); border-bottom: 1px solid var(--border-md); }
+  .tt-arrow { position: absolute; bottom: -5px; left: 50%; transform: translateX(-50%) rotate(45deg); width: 8px; height: 8px; background: #2a2b2f; border-right: 1px solid var(--border-md); border-bottom: 1px solid var(--border-md); }
   .pin-delete-btn { position: absolute; top: -4px; right: -4px; width: 14px; height: 14px; border-radius: 50%; background: #e74c3c; border: 1.5px solid white; cursor: pointer; display: none; align-items: center; justify-content: center; font-size: 9px; color: white; line-height: 1; }
   .pin-wrapper:hover .pin-delete-btn { display: flex; }
   .plano-legend { padding: 10px 16px; border-top: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between; font-size: 12px; color: var(--text3); }
@@ -151,7 +151,7 @@
   /* ── Pin Select Modal ── */
   .modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.35); z-index: 200; align-items: center; justify-content: center; }
   .modal-overlay.open { display: flex; }
-  .modal { background: var(--surface); border-radius: var(--radius-lg); padding: 20px; width: 340px; max-height: 480px; display: flex; flex-direction: column; box-shadow: 0 8px 32px rgba(0,0,0,0.18); }
+  .modal { background: #1e1f23; border: 1px solid var(--border-md); border-radius: var(--radius-lg); padding: 20px; width: 340px; max-height: 480px; display: flex; flex-direction: column; box-shadow: 0 8px 32px rgba(0,0,0,0.5); }
   .modal-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 14px; }
   .modal-title { font-size: 15px; font-weight: 600; }
   .modal-close { background: none; border: none; cursor: pointer; color: var(--text3); font-size: 18px; line-height: 1; border-radius: 6px; padding: 2px 5px; }
@@ -183,7 +183,7 @@
   .emoji-opt:hover, .emoji-opt.selected { border-color: var(--green); background: var(--green-light); }
 
   /* ── Toast ── */
-  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(8px); background: #1A1A18; color: white; padding: 9px 18px; border-radius: 99px; font-size: 13px; font-weight: 500; z-index: 999; opacity: 0; transition: all 0.22s; pointer-events: none; }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%) translateY(8px); background: #2e3035; border: 1px solid var(--border-md); color: var(--text); padding: 9px 18px; border-radius: 99px; font-size: 13px; font-weight: 500; z-index: 999; opacity: 0; transition: all 0.22s; pointer-events: none; }
   .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
 
   /* ── Loading ── */
