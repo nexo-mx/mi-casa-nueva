@@ -111,7 +111,14 @@
   .room-total-amount { font-size: 18px; font-weight: 700; color: var(--green); letter-spacing: -0.5px; }
   .room-total-count { font-size: 11px; color: var(--text3); margin-top: 1px; text-align: right; }
 
-  /* ── Plano View ── */
+  .sidebar-total { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 14px; margin-top: 10px; }
+  .sidebar-total-label { font-size: 10px; font-weight: 600; color: var(--text3); letter-spacing: 0.06em; text-transform: uppercase; margin-bottom: 8px; }
+  .sidebar-total-main { font-size: 22px; font-weight: 700; color: var(--green); letter-spacing: -0.5px; line-height: 1; margin-bottom: 10px; }
+  .sidebar-total-rows { display: flex; flex-direction: column; gap: 5px; border-top: 1px solid var(--border); padding-top: 9px; }
+  .sidebar-total-row { display: flex; align-items: center; justify-content: space-between; font-size: 11px; }
+  .sidebar-total-row-name { color: var(--text3); display: flex; align-items: center; gap: 5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 110px; }
+  .sidebar-total-row-amt { color: var(--text2); font-weight: 500; flex-shrink: 0; }
+  .sidebar-total-empty { font-size: 11px; color: var(--text3); font-style: italic; }
   .plano-view { display: none; }
   .plano-layout { display: flex; gap: 20px; }
   .plano-sidebar { width: 200px; flex-shrink: 0; }
@@ -238,6 +245,13 @@
           <div id="collections-list"></div>
           <div class="coll-add" onclick="openNewCollectionModal()">
             <span class="coll-icon">＋</span> Nueva habitación
+          </div>
+        </div>
+        <div class="sidebar-total">
+          <div class="sidebar-total-label">🏠 Total casa</div>
+          <div class="sidebar-total-main" id="sidebar-grand-total">$0</div>
+          <div class="sidebar-total-rows" id="sidebar-total-rows">
+            <div class="sidebar-total-empty">Sin precios aún</div>
           </div>
         </div>
       </div>
@@ -498,7 +512,10 @@ async function loadCollections() {
   }
 
   renderCollectionsSidebar();
-  if (collections.length > 0) selectCollection(collections[0].id);
+  if (collections.length > 0) {
+    await selectCollection(collections[0].id);
+    loadAllProductsForTotal(); // carga el resto en background para el total global
+  }
 }
 
 function renderCollectionsSidebar() {
@@ -533,6 +550,47 @@ async function loadProducts(collId) {
   if (countEl) countEl.textContent = products.length;
 
   renderProducts();
+  updateGrandTotal();
+}
+
+async function loadAllProductsForTotal() {
+  // Carga silenciosa de todas las habitaciones para tener el total completo
+  const promises = collections.map(async c => {
+    if (!allProducts[c.id]) {
+      const snap = await productsRef(c.id).orderBy('createdAt').get();
+      allProducts[c.id] = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+    }
+  });
+  await Promise.all(promises);
+  updateGrandTotal();
+}
+
+function updateGrandTotal() {
+  let grand = 0;
+  const rows = [];
+
+  for (const coll of collections) {
+    const prods = allProducts[coll.id] || [];
+    const collTotal = prods.reduce((sum, p) => sum + (p.price ? parseFloat(p.price) : 0), 0);
+    if (collTotal > 0) {
+      grand += collTotal;
+      rows.push({ icon: coll.icon, name: coll.name, total: collTotal });
+    }
+  }
+
+  document.getElementById('sidebar-grand-total').textContent = formatPrice(grand);
+
+  const rowsEl = document.getElementById('sidebar-total-rows');
+  if (rows.length === 0) {
+    rowsEl.innerHTML = '<div class="sidebar-total-empty">Sin precios aún</div>';
+  } else {
+    rowsEl.innerHTML = rows.map(r => `
+      <div class="sidebar-total-row">
+        <span class="sidebar-total-row-name">${r.icon} ${r.name}</span>
+        <span class="sidebar-total-row-amt">${formatPrice(r.total)}</span>
+      </div>
+    `).join('');
+  }
 }
 
 function renderProducts() {
